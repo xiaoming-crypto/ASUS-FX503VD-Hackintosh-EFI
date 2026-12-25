@@ -1,59 +1,66 @@
 # ASUS FX503VD Hackintosh OpenCore EFI
 
-[![macOS](https://img.shields.io/badge/macOS-Ventura-lightgrey.svg)](https://www.apple.com/macos/ventura/)
-[![OpenCore](https://img.shields.io/badge/OpenCore-Supported-blue.svg)](https://github.com/acidanthera/OpenCorePkg)
+[![macOS](https://img.shields.io/badge/macOS-Ventura%20(13.x)-lightgrey.svg)](https://www.apple.com/macos/ventura/)
+[![OpenCore](https://img.shields.io/badge/OpenCore-1.0.8%20RELEASE-blue.svg)](https://github.com/acidanthera/OpenCorePkg)
 
-本项目提供 **华硕 ASUS FX503VD** 笔记本电脑的 OpenCore 引导配置文件 (EFI)，目前主要在 macOS Ventura 系统下作为测试与使用。
+本项目提供 **华硕 ASUS FX503VD** 笔记本电脑的 **OpenCore 1.0.8 (RELEASE)** 引导配置文件 (EFI)，已在 **macOS Ventura (13.7.x)** 下完成全面修复与实测验证。
 
-## 💻 硬件配置 (Hardware Specifications)
+## 💻 硬件配置与驱动状态 (Hardware Specifications)
 
-| 组件 (Component) | 型号 (Model) | 状态 (Status) |
+| 组件 (Component) | 型号 / 驱动 (Model / Kexts) | 状态 (Status) |
 | --- | --- | --- |
-| **电脑型号 (Laptop)** | 华硕 ASUS FX503VD | ✅ |
-| **处理器 (CPU)** | Intel Core i7-7700HQ @ 2.80GHz | ✅ |
-| **核心显卡 (iGPU)** | Intel HD Graphics 630 | ✅ (驱动正常，支持 QE/CI) |
-| **独立显卡 (dGPU)** | NVIDIA GeForce GTX 1050 (4GB) | ❌ (macOS 不支持，已通过 `-wegnoegpu` 和 SSDT 屏蔽) |
+| **电脑型号 (Laptop)** | 华硕 ASUS FX503VD | ✅ (第一启动项直接冷启动 + 图形菜单正常) |
+| **处理器 (CPU)** | Intel Core i7-7700HQ @ 2.80GHz | ✅ (`SSDT-PLUG` + `CpuTscSync 1.1.2`) |
+| **核心显卡 (iGPU)** | Intel HD Graphics 630 | ✅ (QE/CI 加速、屏幕亮度滑块与快捷键正常；已配置核显 HDMI 2.0 补丁 `con2` HDMI + `enable-hdmi20` + `igfxonln=1`，未实测外接显示器；若个别批次物理 HDMI 接在独显 GTX 1050 上则需 USB DisplayLink) |
+| **独立显卡 (dGPU)** | NVIDIA GeForce GTX 1050 (4GB) | ❌ (macOS 不支持，已通过 `-wegnoegpu` 和 `SSDT-GPU-DISABLE` 屏蔽) |
 | **内存 (RAM)** | 8 GB DDR4 2400MHz | ✅ |
-| **硬盘 (Storage)** | SanDisk SD8SN8U128G1002 128GB SSD | ✅ |
-| **有线网卡 (Ethernet)**| Realtek RTL8168/8111/8112 Gigabit Ethernet| ✅ |
-| **声卡 (Audio)** | Realtek @ Intel High Definition Audio | ⚠️ (见下方已知问题) |
-| **无线网卡 (Wi-Fi)** | Intel Wi-Fi | ✅ (通过 AirportItlwm 驱动) |
+| **硬盘 (Storage)** | SanDisk SD8SN8U128G1002 128GB SSD | ✅ (`NVMeFix 1.1.3`) |
+| **有线网卡 (Ethernet)** | Realtek RTL8168/8111/8112 | ✅ (`RealtekRTL8111 3.0.4`) |
+| **声卡 (Audio)** | Realtek ALC295 (ALC3254, `0x10ec0295`) | ✅ (`AppleALC 1.9.8` + `layout-id = 75`，内置 COEF `0x45=0xD689` 耳机防底噪修复) |
+| **无线网卡 (Wi-Fi)** | Intel Wi-Fi | ✅ (`AirportItlwm 2.3.0`，Ventura 专用) |
+| **蓝牙 (Bluetooth)** | Intel Bluetooth | ✅ (`IntelBluetoothFirmware 2.5.0` + `IntelBTPatcher 2.5.0` + `BlueToolFixup 2.7.2` + Ventura NVRAM 键值) |
+| **触控板 (Trackpad)** | I2C HID Precision Touchpad | ✅ (`VoodooI2C 2.9.1` + `VoodooI2CHID`) |
+| **读卡器 (Card Reader)** | Realtek Card Reader | ✅ (`RealtekCardReader 0.9.8` + `RealtekCardReaderFriend 1.0.5`) |
+| **电池与传感器 / 亮度键** | SMC & 亮度控制 | ✅ (`VirtualSMC 1.3.8` 套件 + `SMCLightSensor 1.3.8` + `BrightnessKeys 1.0.3` + `ECEnabler 1.0.6`) |
 
 ---
 
-## ⚠️ 已知问题与妥协 (Known Issues & Workarounds)
+## ✅ 已解决的历史问题与关键修复记录
 
-> [!WARNING]
-> **引导启动问题 (Critical Boot Issue)**
-> 本机型如果将 OpenCore 设为默认第一启动项，将**无法正常开机**。
-> **临时解决方案**：每次开机时必须**长按 `ESC` 键不放**，然后再按电源键，进入 BIOS 快捷启动菜单后，手动选择 OpenCore 进行引导。目前尝试过多种方案均无法从根本上修复此问题，请务必妥协使用此方式开机。
-
-除了上述引导问题外，还有以下已知的小毛病：
-1. **蓝牙 (Bluetooth)**：蓝牙功能大概率无法驱动或存在不稳定的情况。
-2. **音频问题 (Audio Glitches)**：
-   * 插入耳机时，耳机孔会有巨大的底噪电流声。
-   * **双系统切换注意**：如果在 Windows 下直接选择“重启”进入 macOS 系统，macOS 下将会没有声音。**必须先将电脑彻底“关机”，然后再按电源键开机进入 macOS**，才能保证 macOS 的声卡正常工作。
-   * 以上问题可更换 [VoodooHDA.kext](https://sourceforge.net/projects/voodoohda/) 解决，但音频质量可能有所下降。
+1. **第一启动项直接开机卡 `Ver: 1ATQ0310` / ASUS Logo**
+   - **根因**：通过 OpenCore 1.0.8 DEBUG 日志定位，并非 BIOS 拒绝引导 OpenCore，而是冷启动时 `ConsoleOutHandle` 无原生 GOP，导致 `OpenCanopy.efi` 在 `OCUI: Console attributes: 0` 处卡死。
+   - **修复**：启用 `UEFI -> Output -> DirectGopRendering = True`、`UEFI -> AppleInput -> PointerPollMask = 0`，将 `Misc -> Boot -> LauncherOption` 设为 `Short`，并关闭 `AudioDxe.efi`（`SetupDelay = 0`）以保持最快最稳的冷启动。现已可设为第一启动项直接冷启动并正常显示 `OpenCanopy` 图形菜单。
+2. **屏幕亮度无法调节**
+   - **根因**：原 `SSDT-PNLF.aml`（105 字节）缺少 `Scope (\_SB)` 被 macOS 忽略；原 `SSDT-ALS0.aml` 缺少对应重命名补丁无效；且 `AsusSMC.kext` 在缺少配套 DSDT 补丁时无法接管光感器。
+   - **修复**：替换为 Acidanthera 官方 **1110 字节 `SSDT-PNLF.aml`**（`\_SB.PCI0.GFX0.PNLF`，含 Kaby Lake PWM 初始化）与官方 **`SSDT-ALS0.aml`**（`ACPI0008` / `smc-als`），移除 `AsusSMC.kext`，换回 **`SMCLightSensor.kext 1.3.8`** 并新增 **`BrightnessKeys.kext 1.0.3`**。
+3. **声卡耳机底噪与双系统热重启预防**
+   - **实测声卡**：`IOHDACodecVendorID = 0x10ec0295`（Realtek ALC295 / ALC3254），内置扬声器引脚为 `NID 0x14`。
+   - **修复**：将 `layout-id` 调整为 **`75`** (`4b000000`)，保留 `NID 0x14` 外放正常的同时应用 Realtek `NID 0x20` COEF `0x45 = 0xD689` 硬件补丁消除耳机孔电流底噪。同时配置 `UEFI -> Audio -> ResetTrafficClass = True`、`AudioDxe.efi = False` 与 `boot-args` 中的 `alctsel=1 alcverbs=1`，预防未来安装 Windows 双系统后热重启切入 macOS 无声。
+4. **蓝牙稳定性修复（macOS Ventura 13.4+）**
+   - **修复**：在 `NVRAM -> Add`（与 `Delete`）中注入 `bluetoothExternalDongleFailed = 00` 与 `bluetoothInternalControllerInfo`（14 字节 `00`），修正蓝牙驱动加载顺序为 `IntelBluetoothFirmware` → `IntelBTPatcher` → `BlueToolFixup (2.7.2)`。
+5. **OpenCore 本体与驱动升级 & 顺序修复**
+   - OpenCore 升级至 **1.0.8 RELEASE**，并适配 `UEFI -> Drivers -> HideVerbose`。
+   - 更新 `VirtualSMC` / `SMCBatteryManager` / `SMCProcessor` / `SMCSuperIO` (`1.3.8`)、`WhateverGreen` (`1.7.1`)、`AppleALC` (`1.9.8`)、`BlueToolFixup` (`2.7.2`)、`RealtekCardReader` (`0.9.8`)、`RealtekCardReaderFriend` (`1.0.5`)。
+   - 修正 `VoodooI2C` 子插件（`VoodooGPIO` / `VoodooI2CServices` / `VoodooInput`）加载顺序，清理冗余 `#WARNING` 示例键。
+6. **安装与恢复界面简体中文**
+   - `NVRAM -> Add -> 7C436110-AB2A-4BBB-A880-FE41995C9F82 -> prev-lang:kbd` 已从俄语 `ru-RU:252` 改为 **`zh-Hans:252`**（并加入 `NVRAM -> Delete` 清除旧缓存）。
 
 ---
 
-## 🛠️ 安装与使用须知 (Pre-use Instructions)
+## 🛠️ 使用与维护须知
 
-在直接复制放入你的 EFI 分区之前，请务必阅读以下说明并完成相关配置：
+### 1. BIOS 与首次引导设置
+- 在华硕 BIOS 中关闭 **`Fast Boot`**，将 **`Secure Boot`** 设为关闭 / `Other OS`。
+- 首次将 EFI 写入本机硬盘 ESP 分区或 U 盘后，进入 OpenCore 菜单按 **`Space`** 显示辅助项，执行一次 **`Reset NVRAM`** 后重启。
+- 若本机同时安装 Windows，请关闭 Windows 电源选项中的“快速启动”。
 
-### 1. macOS 版本与 Wi-Fi 驱动说明 (macOS Version & Wi-Fi Kext)
-* **机型限制**：本 EFI 默认使用的 SMBIOS 机型为 `MacBookPro14,3`，该机型原生最高仅支持至 **macOS Ventura (13.x)**。
-* **无线网卡驱动替换**：Intel Wi-Fi 驱动 (`AirportItlwm.kext`) 与 macOS 的系统版本是**强绑定**的。如果你打算安装/使用其他版本的系统（例如 Monterey 12.x，或者通过 OCLP 强上 Sonoma 14.x 等），**请务必前往 [OpenIntelWireless](https://github.com/OpenIntelWireless/itlwm) 官方仓库，下载与你目标 macOS 版本严格对应的 `AirportItlwm.kext` 并替换 EFI 中的原文件**。如果不替换，可能会导致内核崩溃 (Kernel Panic) 或 Wi-Fi 无法驱动。
+### 2. macOS 版本与 Wi-Fi 驱动说明
+- 默认 SMBIOS 机型为 **`MacBookPro14,3`**，原生最高支持至 **macOS Ventura (13.x)**。
+- Intel Wi-Fi 驱动 (`AirportItlwm.kext`) 与 macOS 主版本强绑定。如需切换系统版本（例如 Monterey 12.x 或通过 OCLP 升级 Sonoma 14.x+），请前往 [OpenIntelWireless/itlwm](https://github.com/OpenIntelWireless/itlwm) 下载对应版本替换。
 
-### 2. 重新定制 USB 端口 (USB Mapping)
-强烈建议在使用本 EFI 前，先在 Windows 系统下使用 [USBToolBox](https://github.com/USBToolBox/tool) 重新定制一下你本机的 USB 端口。定制完成后，将生成的 `UTBMap.kext` 替换掉当前 EFI 中的文件。这能最大程度保障你的睡眠唤醒正常以及外设的稳定。
-
-### 3. 生成你自己的三码 (Generate SMBIOS)
-为了保护账号安全并正常使用 Apple ID、iCloud 和 App Store 等服务，本 EFI 的 `config.plist` 中使用了空的三码信息。
-请使用 [OpenCore Configurator](https://mackie100projects.altervista.org/opencore-configurator/) 或 GenSMBIOS：
-* 打开 `config.plist`。
-* 导航至 `PlatformInfo` -> `Generic`。
-* 重新生成 `MLB`、`ROM`、`SystemSerialNumber` 和 `SystemUUID`。
+### 3. USB 端口与个人三码提醒
+- 如更换主板/外设后发现某些 USB 端口或蓝牙未识别，建议在 Windows 下用 [USBToolBox](https://github.com/USBToolBox/tool) 重新定制 `UTBMap.kext`。
+- ✅ **已使用占位三码**：本仓库 `EFI/OC/config.plist` 中 `PlatformInfo -> Generic` 已使用官方标准占位三码（`W00000000001` / `M0000000000000001` / 全零 UUID / `112233445566` ROM）。下载使用前请务必用 GenSMBIOS / `macserial` 重新生成你自己的 `MacBookPro14,3` 三码。
 
 ---
 
@@ -62,4 +69,4 @@
 * 🍎 [Apple](https://www.apple.com) 提供的卓越操作系统 macOS
 * 🛠️ [Acidanthera](https://github.com/acidanthera) 团队维护的 OpenCore 及各类出色的核心 kexts
 * 🙏 特别鸣谢 **[@agenzo](https://github.com/agenzo)** 大佬！感谢他帮忙解决了极其棘手的触控板驱动问题！
-* 🌐 欢迎访问我的个人博客：[xmdblog.com](https://www.xmdblog.com) 获取更多技术分享与折腾日记。
+* 🌐 欢迎访问原作者博客：[xmdblog.com](https://www.xmdblog.com)
