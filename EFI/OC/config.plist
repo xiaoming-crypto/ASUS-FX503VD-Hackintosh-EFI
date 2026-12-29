@@ -396,7 +396,7 @@
 				<string>onboard-1</string>
 				<key>layout-id</key>
 				<data>
-				SwAAAA==
+				IQAAAA==
 				</data>
 				<key>model</key>
 				<string>CM238 HD Audio Controller</string>
@@ -411,6 +411,10 @@
 				<string>Internal@0,2,0</string>
 				<key>device_type</key>
 				<string>VGA compatible controller</string>
+				<key>enable-backlight-smoother</key>
+				<data>
+				AQAAAA==
+				</data>
 				<key>enable-hdmi20</key>
 				<data>
 				AQAAAA==
@@ -1052,7 +1056,7 @@
 			<key>LauncherPath</key>
 			<string>Default</string>
 			<key>PickerAttributes</key>
-			<integer>17</integer>
+			<integer>1</integer>
 			<key>PickerAudioAssist</key>
 			<false/>
 			<key>PickerMode</key>
