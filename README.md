@@ -11,14 +11,14 @@
 | --- | --- | --- |
 | **电脑型号 (Laptop)** | 华硕 ASUS FX503VD | ✅ 第一启动项直接冷启动 + 图形菜单正常（已隐藏无效鼠标指针） |
 | **处理器 (CPU)** | Intel Core i7-7700HQ @ 2.80GHz | ✅ `SSDT-PLUG` + `CpuTscSync 1.1.2` |
-| **核心显卡 (iGPU)** | Intel HD Graphics 630 | ✅ QE/CI 加速、亮度滑块与**平滑亮度过渡**正常（已配核显 HDMI 2.0 补丁 `con2` HDMI + `enable-hdmi20` + `igfxonln=1`，未实测外接显示器；若个别批次物理 HDMI 接在独显上则需 USB DisplayLink） |
+| **核心显卡 (iGPU)** | Intel HD Graphics 630 | ✅ QE/CI 加速（Metal 3）、亮度滑块、**平滑亮度过渡与自动亮度**（`SMCLightSensor` + `SSDT-ALS0`）均正常（已配核显 HDMI 2.0 补丁 `con2` HDMI + `enable-hdmi20` + `igfxonln=1`，**未实测外接显示器**；若个别批次物理 HDMI 接在独显上则需 USB DisplayLink） |
 | **独立显卡 (dGPU)** | NVIDIA GeForce GTX 1050 (4GB) | ❌ macOS 不支持，已通过 `-wegnoegpu` 和 `SSDT-GPU-DISABLE` 屏蔽 |
 | **内存 (RAM)** | 8 GB DDR4 2400MHz | ✅ |
-| **硬盘 (Storage)** | SanDisk SD8SN8U128G1002 128GB SSD | ✅ `NVMeFix 1.1.3` |
+| **硬盘 (Storage)** | SanDisk SD8SN8U128G1002 128GB SATA M.2 SSD | ✅ 已开启 `ThirdPartyDrives = True` 启用 TRIM（`NVMeFix 1.1.3` 保留兼容换装 NVMe 盘） |
 | **有线网卡 (Ethernet)** | Realtek RTL8168/8111/8112 | ✅ `RealtekRTL8111 3.0.4` |
 | **声卡 (Audio)** | Realtek ALC295 (ALC3254, `0x10ec0295`) | ⚠️ `AppleALC 1.9.8` + **`layout-id = 33`**：机身外放 ✅、内置麦克风 / Siri ✅、插拔切换正常；**板载 3.5mm 耳机孔直插三段式无麦设备有底噪电流声**（详见下方说明） |
 | **无线网卡 (Wi-Fi)** | Intel Wi-Fi | ✅ `AirportItlwm 2.3.0`（Ventura 专用） |
-| **蓝牙 (Bluetooth)** | Intel Bluetooth | ✅ `IntelBluetoothFirmware 2.5.0` + `IntelBTPatcher 2.5.0` + `BlueToolFixup 2.7.2` + Ventura NVRAM 键值 |
+| **蓝牙 (Bluetooth)** | Intel Bluetooth (`0x8087:0x0A2B`) | ✅ `BlueToolFixup 2.7.3 (FixA2DP)` + `IntelBluetoothFirmware 2.5.0` + `IntelBTPatcher 2.5.0` + `-btlfxa2dpcheck` + `UTBMap` 补全 `Port 4/5` 内建端口（注：无线互通相机 / 隔空投送因 Intel 网卡不支持 AWDL 属硬件限制，Photo Booth 无法无线调用 iPhone 摄像头；本机自带摄像头正常） |
 | **内置键盘 / 快捷键** | ITE Device(8910) (`0x0B05:0x1869`) | ✅ 打字与 `Fn+F1~F3` 原生正常；其余热键通过附带的 **`Tools/ASUS_FX503VD_Hotkeys`** 免 kext 原生支持（见下表） |
 | **触控板 (Trackpad)** | I2C HID Precision Touchpad | ✅ `VoodooI2C 2.9.1` + `VoodooI2CHID` |
 | **读卡器 (Card Reader)** | Realtek Card Reader | ✅ `RealtekCardReader 0.9.8` + `RealtekCardReaderFriend 1.0.5` |
@@ -76,13 +76,17 @@
 2. **屏幕亮度调节与平滑过渡**
    - 替换为 Acidanthera 官方 **1110 字节 `SSDT-PNLF.aml`**（`\_SB.PCI0.GFX0.PNLF`，含 Kaby Lake PWM 初始化）与官方 **`SSDT-ALS0.aml`**，移除 `AsusSMC.kext`，换回 **`SMCLightSensor.kext 1.3.8`** 并新增 **`BrightnessKeys.kext 1.0.3`**。
    - 在核显 `DeviceProperties` 中添加 **`enable-backlight-smoother = 01000000`** 开启平滑亮度过渡（滑块拉到最低关闭背光为 macOS 原生行为）。
-3. **蓝牙稳定性修复（macOS Ventura 13.4+）**
-   - 在 `NVRAM -> Add`（与 `Delete`）中注入 `bluetoothExternalDongleFailed = 00` 与 `bluetoothInternalControllerInfo`（14 字节 `00`），修正蓝牙驱动加载顺序为 `IntelBluetoothFirmware` → `IntelBTPatcher` → `BlueToolFixup (2.7.2)`。
-4. **OpenCore 本体与驱动升级 & 顺序修复**
+3. **蓝牙稳定性与 AirPods A2DP 无声修复（macOS Ventura 13.4+）**
+   - 替换为包含 Fast-Connect A2DP `HCI_Read_Clock` 补丁的 **`BlueToolFixup 2.7.3 (FixA2DP)`**，并在 `boot-args` 添加 **`-btlfxa2dpcheck`** 解决 AirPods Pro 等苹果耳机“已连接但无声音”问题。
+   - 在 `NVRAM -> Add`（与 `Delete`）中注入 `bluetoothExternalDongleFailed = 00` 与 `bluetoothInternalControllerInfo`（14 字节 `00`），按官方建议调整驱动加载顺序为 **`BlueToolFixup` → `IntelBluetoothFirmware` → `IntelBTPatcher`**。
+   - 在 `UTBMap.kext` 中补全实机 `HS07`（`Port 4`，`Internal 255`，Intel 8265 蓝牙 `0x8087:0x0A2B`）与 `HS08`（`Port 5`，`Internal 255`，内置摄像头）。
+4. **SATA SSD TRIM 与自动亮度**
+   - 开启 `Kernel -> Quirks -> ThirdPartyDrives = True`，为 SanDisk SATA M.2 SSD 启用 TRIM 支持；实测 `SMCLightSensor 1.3.8` + `SSDT-ALS0` 自动亮度与 `enable-backlight-smoother` 平滑过渡均工作正常。
+5. **OpenCore 本体与驱动升级 & 顺序修复**
    - OpenCore 升级至 **1.0.8 RELEASE**，适配 `UEFI -> Drivers -> HideVerbose`。
-   - 更新 `VirtualSMC` 套件 (`1.3.8`)、`WhateverGreen` (`1.7.1`)、`AppleALC` (`1.9.8`)、`BlueToolFixup` (`2.7.2`)、`RealtekCardReader` (`0.9.8`)、`RealtekCardReaderFriend` (`1.0.5`)。
+   - 更新 `VirtualSMC` 套件 (`1.3.8`)、`WhateverGreen` (`1.7.1`)、`AppleALC` (`1.9.8`)、`BlueToolFixup` (`2.7.3 FixA2DP`)、`RealtekCardReader` (`0.9.8`)、`RealtekCardReaderFriend` (`1.0.5`)。
    - 修正 `VoodooI2C` 子插件（`VoodooGPIO` / `VoodooI2CServices` / `VoodooInput`）加载顺序，清理冗余 `#WARNING` 示例键。
-5. **安装与恢复界面简体中文**
+6. **安装与恢复界面简体中文**
    - `NVRAM -> Add -> 7C436110-AB2A-4BBB-A880-FE41995C9F82 -> prev-lang:kbd` 已设为 **`zh-Hans:252`**（并加入 `NVRAM -> Delete` 清除旧缓存）。
 
 ---
